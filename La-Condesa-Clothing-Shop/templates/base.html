@@ -57,7 +57,7 @@
                         {% if current_user.role == 'customer' %}
                         <li class="nav-item">
                             <a class="nav-link" href="{{ url_for('customer.cart') }}">
-                                Carrito {% if cart_count > 0 %}<span class="badge bg-warning text-dark">{{ cart_count }}</span>{% endif %}
+                                Carrito <span id="cart-count-badge" class="badge bg-warning text-dark"{% if cart_count == 0 %} style="display:none;"{% endif %}>{{ cart_count }}</span>
                             </a>
                         </li>
                         {% endif %}

@@ -66,17 +66,24 @@
 
                     <div class="mb-3">
                         <label class="form-label">Cantidad</label>
-                        <input type="number" id="quantity" class="form-control" value="1" min="1" max="10">
+                        <input type="number" id="quantity" class="form-control" value="1" min="1"
+                               max="{{ config.CART_MAX_QUANTITY }}">
                     </div>
 
+                    <div id="product-feedback"></div>
+
                     {% if product.get_total_stock() > 0 %}
-                        {% if current_user.is_authenticated and current_user.role in ['employee', 'administrator'] %}
-                        <button class="btn btn-secondary btn-lg w-100" disabled>
-                            Solo clientes pueden comprar
-                        </button>
-                        {% else %}
+                        {% if not current_user.is_authenticated %}
+                        <a href="{{ url_for('auth.login') }}" class="btn btn-black btn-lg w-100">
+                            Inicia sesión para comprar
+                        </a>
+                        {% elif current_user.role == 'customer' %}
                         <button id="addToCartBtn" class="btn btn-black btn-lg w-100">
                             Añadir al Carrito
+                        </button>
+                        {% else %}
+                        <button class="btn btn-secondary btn-lg w-100" disabled>
+                            Solo clientes pueden comprar
                         </button>
                         {% endif %}
                     {% else %}
@@ -87,39 +94,48 @@
         </div>
     </div>
 </div>
+{% endblock %}
 
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/cart.js') }}"></script>
 <script>
-document.getElementById('addToCartBtn').addEventListener('click', function() {
-    const productId = {{ product.id }};
-    const size = document.getElementById('sizeSelect').value;
-    const color = document.getElementById('colorSelect').value;
-    const quantity = parseInt(document.getElementById('quantity').value);
+(function () {
+    'use strict';
 
-    const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
-    fetch('/customer/cart', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
-            'X-CSRFToken': csrfToken
-        },
-        body: new URLSearchParams({
-            action: 'add',
-            product_id: productId,
-            size: size,
-            color: color,
-            quantity: quantity
-        })
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            alert('¡Producto añadido al carrito!');
-            window.location.href = '/customer/cart';
-        } else {
-            alert('Error: ' + data.error);
+    var button = document.getElementById('addToCartBtn');
+    if (!button) {
+        return;
+    }
+
+    var api = window.LaCondesaCart;
+
+    button.addEventListener('click', async function () {
+        var sizeSelect = document.getElementById('sizeSelect');
+        var colorSelect = document.getElementById('colorSelect');
+        var quantityInput = document.getElementById('quantity');
+
+        var payload = {
+            product_id: {{ product.id }},
+            size: sizeSelect ? sizeSelect.value : null,
+            color: colorSelect ? colorSelect.value : null,
+            quantity: parseInt(quantityInput.value, 10) || 1
+        };
+
+        button.disabled = true;
+        var originalLabel = button.textContent;
+        button.textContent = 'Añadiendo...';
+        try {
+            var data = await api.request('add', payload);
+            api.updateBadge(data.cart);
+            api.showFeedback('product-feedback', data.message || 'Producto añadido al carrito', 'success');
+            button.textContent = 'Añadido';
+        } catch (error) {
+            api.showFeedback('product-feedback', error.message, 'error');
+            button.textContent = originalLabel;
+        } finally {
+            button.disabled = false;
         }
-    })
-    .catch(error => console.error('Error:', error));
-});
+    });
+})();
 </script>
 {% endblock %}

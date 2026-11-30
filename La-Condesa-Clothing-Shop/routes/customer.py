@@ -1,15 +1,14 @@
 import mimetypes
 import os
-from datetime import datetime, timedelta
 
 from flask import (Blueprint, request, redirect, url_for, render_template, flash,
-                   jsonify, session, send_file, current_app, abort)
+                   jsonify, send_file, current_app, abort)
 from flask_login import current_user, login_required
 
 from extensions import db
-from models import Product, ProductSize, ProductColor, Order
+from models import Order
+from services.cart_service import CartError, cart_service
 from services.order_service import order_service
-from utils.datetime_utils import utcnow
 from utils.decorators import customer_required
 from utils.storage import open_receipt
 from utils.upload import save_payment_receipt
@@ -17,87 +16,14 @@ from utils.upload import save_payment_receipt
 customer_bp = Blueprint('customer', __name__)
 
 
-def _cart_expired():
-    updated_at = session.get('cart_updated_at')
-    if not updated_at:
-        return False
-    try:
-        updated = datetime.fromisoformat(updated_at)
-    except (TypeError, ValueError):
-        return True
-    ttl = current_app.config.get('CART_TTL_MINUTES', 60)
-    return utcnow() - updated > timedelta(minutes=ttl)
+def _wants_json():
+    return request.is_json or request.accept_mimetypes.best == 'application/json'
 
 
-def _touch_cart():
-    session['cart_updated_at'] = utcnow().isoformat()
-
-
-def get_cart():
-    if _cart_expired():
-        session['cart'] = {}
-        session.pop('cart_updated_at', None)
-    if 'cart' not in session:
-        session['cart'] = {}
-    return session['cart']
-
-
-def get_cart_items():
-    cart = get_cart()
-    if not cart:
-        return [], 0, 0
-
-    product_ids = {item.get('product_id') for item in cart.values()}
-    products = {p.id: p for p in Product.query.filter(Product.id.in_(product_ids)).all()}
-    sizes = {
-        (s.product_id, s.size): s
-        for s in ProductSize.query.filter(ProductSize.product_id.in_(product_ids)).all()
-    }
-
-    cart_items = []
-    total = 0
-    item_count = 0
-
-    for key, item in cart.items():
-        product = products.get(item.get('product_id'))
-        if not product:
-            continue
-
-        quantity = item.get('quantity', 0)
-        unit_price = float(product.base_price or 0)
-        if item.get('unit_price') != unit_price:
-            item['unit_price'] = unit_price
-        item_total = quantity * unit_price
-        total += item_total
-        item_count += quantity
-
-        size_obj = sizes.get((product.id, item.get('size')))
-        is_available = True
-        unavailable_reason = None
-
-        if not product.is_active:
-            is_available = False
-            unavailable_reason = 'Producto no disponible'
-        elif not size_obj:
-            is_available = False
-            unavailable_reason = 'Talla no disponible'
-        elif size_obj.available_quantity < quantity:
-            is_available = False
-            unavailable_reason = f'Stock insuficiente. Disponible: {size_obj.available_quantity}'
-
-        cart_items.append({
-            'key': key,
-            'product': product.to_dict(),
-            'size': item.get('size'),
-            'color': item.get('color'),
-            'quantity': quantity,
-            'unit_price': unit_price,
-            'subtotal': item_total,
-            'is_available': is_available,
-            'unavailable_reason': unavailable_reason
-        })
-
-    return cart_items, total, item_count
+def _payload():
+    if request.is_json:
+        return request.get_json(silent=True) or {}
+    return request.form.to_dict()
 
 
 @customer_bp.route('/dashboard')
@@ -112,121 +38,60 @@ def dashboard():
 @login_required
 @customer_required
 def cart():
-    cart = get_cart()
-
     if request.method == 'POST':
-        action = request.form.get('action')
+        data = _payload()
+        action = data.get('action')
 
-        if action == 'add':
-            if current_user.role != 'customer':
-                return jsonify({'error': 'Solo los clientes pueden añadir productos al carrito'}), 403
+        try:
+            if action == 'add':
+                snapshot, message, key = cart_service.add_item(
+                    data.get('product_id'),
+                    data.get('size'),
+                    data.get('color'),
+                    data.get('quantity', 1),
+                )
+                return jsonify({'success': message, 'message': message,
+                                'cart': snapshot, 'cart_key': key})
+            if action == 'update':
+                snapshot, message = cart_service.update_item(
+                    data.get('cart_key'), data.get('quantity', 1))
+                return jsonify({'success': message, 'message': message, 'cart': snapshot})
+            if action == 'remove':
+                snapshot, message = cart_service.remove_item(data.get('cart_key'))
+                return jsonify({'success': message, 'message': message, 'cart': snapshot})
+            if action == 'clear':
+                snapshot, message = cart_service.clear()
+                return jsonify({'success': message, 'message': message, 'cart': snapshot})
+        except CartError as error:
+            return jsonify({'error': error.message}), error.status
 
-            try:
-                product_id = int(request.form.get('product_id', ''))
-                quantity = int(request.form.get('quantity', 1))
-            except (TypeError, ValueError):
-                return jsonify({'error': 'Datos de producto inválidos'}), 400
+        return jsonify({'error': 'Acción inválida'}), 400
 
-            if quantity <= 0:
-                return jsonify({'error': 'La cantidad debe ser mayor a cero'}), 400
-
-            size = request.form.get('size')
-            color = request.form.get('color')
-
-            product = db.session.get(Product, product_id)
-            if not product:
-                return jsonify({'error': 'Producto no encontrado'}), 404
-            if not product.is_active:
-                return jsonify({'error': 'Producto no disponible'}), 400
-
-            size_obj = ProductSize.query.filter_by(product_id=product_id, size=size).first()
-            if not size_obj:
-                return jsonify({'error': 'Talla no disponible'}), 400
-            if size_obj.available_quantity < quantity:
-                return jsonify({'error': f'Stock insuficiente. Disponible: {size_obj.available_quantity}'}), 400
-
-            color_obj = ProductColor.query.filter_by(product_id=product_id, color=color).first()
-            if not color_obj:
-                return jsonify({'error': 'Color no disponible'}), 400
-
-            cart_key = f"{product_id}_{size}_{color}"
-            cart[cart_key] = {
-                'product_id': product_id,
-                'size': size,
-                'color': color,
-                'quantity': quantity,
-                'unit_price': float(product.base_price or 0)
-            }
-            session['cart'] = cart
-            _touch_cart()
-            return jsonify({'success': 'Producto añadido al carrito', 'cart_key': cart_key})
-
-        elif action == 'update':
-            cart_key = request.form.get('cart_key')
-            try:
-                quantity = int(request.form.get('quantity', 1))
-            except (TypeError, ValueError):
-                return jsonify({'error': 'Cantidad inválida'}), 400
-
-            if quantity <= 0:
-                return jsonify({'error': 'La cantidad debe ser mayor a cero'}), 400
-
-            if cart_key in cart:
-                item = cart[cart_key]
-                size_obj = ProductSize.query.filter_by(
-                    product_id=item['product_id'],
-                    size=item['size']
-                ).first()
-                if not size_obj:
-                    return jsonify({'error': 'Talla no disponible'}), 400
-                if size_obj.available_quantity < quantity:
-                    return jsonify({'error': f'Stock insuficiente. Disponible: {size_obj.available_quantity}'}), 400
-                cart[cart_key]['quantity'] = quantity
-
-            session['cart'] = cart
-            _touch_cart()
-            return jsonify({'success': 'Carrito actualizado'})
-
-        elif action == 'remove':
-            cart_key = request.form.get('cart_key')
-            if cart_key in cart:
-                del cart[cart_key]
-            session['cart'] = cart
-            _touch_cart()
-            return jsonify({'success': 'Producto eliminado'})
-
-        elif action == 'clear':
-            session['cart'] = {}
-            _touch_cart()
-            return jsonify({'success': 'Carrito limpiado'})
-
-    cart_items, total, item_count = get_cart_items()
-    return render_template('customer/cart.html', cart_items=cart_items, total=total, item_count=item_count)
+    cart_items, total, item_count = cart_service.get_items()
+    return render_template('customer/cart.html', cart_items=cart_items, total=total,
+                           item_count=item_count)
 
 
 @customer_bp.route('/checkout', methods=['GET', 'POST'])
 @login_required
 @customer_required
 def checkout():
-    cart = get_cart()
+    cart = cart_service.get_cart()
 
     if not cart:
         flash('Tu carrito está vacío', 'warning')
         return redirect(url_for('customer.cart'))
 
-    cart_items, total, _ = get_cart_items()
+    cart_items, total, _ = cart_service.get_items()
     unavailable_items = [item for item in cart_items if not item['is_available']]
 
     if unavailable_items:
-        for item in unavailable_items:
-            del cart[item['key']]
-        session['cart'] = cart
-        _touch_cart()
+        cart_service.remove_items([item['key'] for item in unavailable_items])
         flash(f'Se eliminaron {len(unavailable_items)} producto(s) no disponible(s)', 'warning')
         return redirect(url_for('customer.cart'))
 
     if request.method == 'POST':
-        pickup_location = request.form.get('pickup_location')
+        pickup_location = _payload().get('pickup_location')
         items = [
             {
                 'product_id': item['product_id'],
@@ -240,10 +105,16 @@ def checkout():
 
         order, error = order_service.create_order(current_user.id, items, pickup_location)
         if error:
-            return jsonify({'error': str(error)}), 400
+            if _wants_json():
+                return jsonify({'error': str(error)}), 400
+            flash(str(error), 'error')
+            return redirect(url_for('customer.checkout'))
 
-        session['cart'] = {}
-        _touch_cart()
+        if not order:
+            flash('No se pudo crear el pedido', 'error')
+            return redirect(url_for('customer.checkout'))
+
+        cart_service.clear()
         flash('¡Pedido realizado exitosamente!', 'success')
         return redirect(url_for('customer.order_detail', order_id=order.id))
 

@@ -58,7 +58,7 @@ def test_cart_add_update_remove_clear(admin_client, app):
     response = add_to_cart(admin_client, product_id, quantity=2)
     assert response.status_code == 200
     with admin_client.session_transaction() as session:
-        assert session['cart'][f'{product_id}_M_Rojo']['quantity'] == 2
+        assert session['cart'][f'{product_id}_M_Rojo']['quantity'] == 3
 
     key = f'{product_id}_M_Rojo'
     assert cart_post(admin_client, action='update', cart_key=key,
@@ -70,7 +70,7 @@ def test_cart_add_update_remove_clear(admin_client, app):
     assert cart_post(admin_client, action='update', cart_key=key,
                      quantity='3').status_code == 200
     assert cart_post(admin_client, action='update', cart_key='no-existe',
-                     quantity='1').status_code == 200
+                     quantity='1').status_code == 404
 
     assert cart_post(admin_client, action='remove', cart_key=key).status_code == 200
     assert cart_post(admin_client, action='remove', cart_key='no-existe').status_code == 200
@@ -131,8 +131,8 @@ def test_checkout_rejects_long_pickup_location(admin_client, app):
     add_to_cart(admin_client, product_id)
 
     response = checkout(admin_client, pickup_location='x' * 101)
-    assert response.status_code == 400
-    assert 'pickup_location' in response.get_json()['error']
+    assert response.status_code == 302
+    assert response.headers['Location'].endswith('/customer/checkout')
 
 
 def test_order_detail_ownership_and_missing(admin_client, app):
@@ -262,3 +262,61 @@ def test_upload_receipt_rejects_other_customer(admin_client, app):
     )
     assert response.status_code == 302
     assert response.headers['Location'].endswith('/')
+
+
+def test_cart_json_contract_returns_snapshot(admin_client, app):
+    product_id = setup_store(admin_client, app, product_name='Producto JSON',
+                             customer_email='json@test.com')
+    key = f'{product_id}_M_Rojo'
+
+    response = admin_client.post('/customer/cart', json={
+        'action': 'add', 'product_id': product_id, 'size': 'M', 'color': 'Rojo', 'quantity': 2,
+    })
+    assert response.status_code == 200
+    data = response.get_json()
+    assert data['success'] == 'Producto añadido al carrito'
+    assert data['cart_key'] == key
+    assert data['cart']['item_count'] == 2
+    assert data['cart']['total'] == 200.0
+    item = data['cart']['items'][0]
+    assert item['available_quantity'] == 10
+    assert item['product']['name'] == 'Producto JSON'
+
+    response = admin_client.post('/customer/cart', json={
+        'action': 'update', 'cart_key': key, 'quantity': 4,
+    })
+    assert response.get_json()['cart']['item_count'] == 4
+
+    response = admin_client.post('/customer/cart', json={
+        'action': 'remove', 'cart_key': key,
+    })
+    assert response.get_json()['cart']['item_count'] == 0
+
+    response = admin_client.post('/customer/cart', json={
+        'action': 'update', 'cart_key': key, 'quantity': 1,
+    })
+    assert response.status_code == 404
+
+    assert admin_client.post('/customer/cart', json={'action': 'nope'}).status_code == 400
+
+
+def test_checkout_error_returns_json_for_json_requests(admin_client, app):
+    product_id = setup_store(admin_client, app, product_name='Producto Checkout JSON',
+                             customer_email='checkout-json@test.com')
+    add_to_cart(admin_client, product_id)
+
+    response = admin_client.post('/customer/checkout', json={'pickup_location': 'x' * 101})
+    assert response.status_code == 400
+    assert 'pickup_location' in response.get_json()['error']
+    assert Order.query.count() == 0
+
+
+def test_product_detail_hides_add_button_for_guests(admin_client, app, client):
+    product_id = setup_store(admin_client, app, product_name='Producto Invitado',
+                             customer_email='invitado@test.com')
+    admin_client.post('/auth/logout')
+
+    response = client.get(f'/product/{product_id}')
+    assert response.status_code == 200
+    assert b'Inicia sesi' in response.data
+    assert b'id="addToCartBtn"' not in response.data

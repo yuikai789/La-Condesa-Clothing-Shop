@@ -84,6 +84,7 @@ class Config:
 
     # Cart
     CART_TTL_MINUTES = _env_int('CART_TTL_MINUTES', 60)
+    CART_MAX_QUANTITY = _env_int('CART_MAX_QUANTITY', 10)
 
     # Account verification / recovery
     REQUIRE_EMAIL_VERIFICATION = _env_bool('REQUIRE_EMAIL_VERIFICATION', False)

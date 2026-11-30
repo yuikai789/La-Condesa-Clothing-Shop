@@ -147,6 +147,7 @@ Variables principales (ver `.env.example` para la lista completa):
 ```bash
 TAX_RATE=0.16                 # IVA configurable (Decimal)
 CART_TTL_MINUTES=60           # vigencia del carrito en sesión
+CART_MAX_QUANTITY=10          # cantidad máxima por producto en el carrito
 REQUIRE_EMAIL_VERIFICATION=false
 EMAIL_VERIFICATION_MAX_AGE=86400
 PASSWORD_RESET_MAX_AGE=3600
