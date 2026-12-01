@@ -27,7 +27,7 @@ class AnalyticsService:
         ).group_by(
             db.func.date(Order.created_at)
         ).order_by(
-            Order.created_at.desc()
+            db.func.date(Order.created_at).desc()
         ).all()
 
         return [
