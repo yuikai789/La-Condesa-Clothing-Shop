@@ -37,10 +37,9 @@
                             <input type="password" class="form-control" id="password" name="password" 
                                    placeholder="••••••••" 
                                    required
-                                   minlength="8"
                                    aria-describedby="passwordHelp">
                             <div id="passwordHelp" class="form-text">
-                                Mínimo 8 caracteres
+                                Ingresa tu contraseña
                             </div>
                             <div class="invalid-feedback">
                                 Por favor ingresa tu contraseña
@@ -108,7 +107,7 @@ document.addEventListener('DOMContentLoaded', function() {
             
             // Password validation
             const password = document.getElementById('password');
-            if (!password.value || password.value.length < 8) {
+            if (!password.value) {
                 password.classList.add('is-invalid');
                 isValid = false;
             } else {

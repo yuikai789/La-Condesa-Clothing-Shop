@@ -86,13 +86,14 @@ body {
 }
 
 .btn-outline-primary {
-    border-color: var(--primary-white);
-    color: var(--primary-white);
+    background-color: transparent;
+    border-color: var(--primary-black);
+    color: var(--primary-black);
 }
 
 .btn-outline-primary:hover {
     background-color: var(--primary-black);
-    border-color: var(--primary-white);
+    border-color: var(--primary-black);
     color: var(--primary-white);
 }
 
@@ -240,6 +241,7 @@ footer h5 {
 .bg-black { background-color: var(--primary-black) !important; }
 .bg-gold { background-color: var(--primary-gold) !important; }
 .bg-blue { background-color: var(--primary-blue) !important; }
+.bg-purple { background-color: #6f42c1 !important; }
 .bg-white { background-color: var(--primary-white) !important; }
 
 .text-black { color: var(--primary-black) !important; }

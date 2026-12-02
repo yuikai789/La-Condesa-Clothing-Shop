@@ -79,11 +79,7 @@
                     <h3>Exportar Auditoría</h3>
                 </div>
                 <div class="card-body">
-                    <form class="row g-3" method="GET" action="{{ url_for('admin.export_analytics') }}">
-                        <div class="col-auto">
-                            <a href="#" class="btn btn-outline-black" onclick="exportAuditCSV()">Exportar como CSV</a>
-                        </div>
-                    </form>
+                    <button type="button" class="btn btn-outline-black" onclick="exportAuditCSV()">Exportar como CSV</button>
                 </div>
             </div>
         </div>
@@ -91,28 +87,39 @@
 </div>
 
 <script>
-function exportAuditCSV() {
-    const rows = [];
-    const header = ['Fecha', 'Usuario', 'Accion', 'Entidad', 'ID', 'Descripcion', 'IP'];
-    rows.push(header.join(','));
-
+const auditRows = [
     {% for log in logs %}
-    rows.push([
-        '{{ log.created_at.strftime("%Y-%m-%d %H:%M") if log.created_at else "" }}',
-        '{{ log.username or "" }}',
-        '{{ log.action or "" }}',
-        '{{ log.entity_type or "" }}',
-        '{{ log.entity_id or "" }}',
-        '{{ (log.description or "").replace(",", ";") }}',
-        '{{ log.ip_address or "" }}'
-    ].join(','));
+    {{ {
+        'date': log.created_at.strftime('%Y-%m-%d %H:%M') if log.created_at else '',
+        'user': log.username or '',
+        'action': log.action or '',
+        'entity': log.entity_type or '',
+        'id': (log.entity_id or '')|string,
+        'description': log.description or '',
+        'ip': log.ip_address or ''
+    }|tojson }},
     {% endfor %}
+];
 
-    const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+function csvCell(value) {
+    return '"' + String(value == null ? '' : value).replace(/"/g, '""') + '"';
+}
+
+function exportAuditCSV() {
+    const header = ['Fecha', 'Usuario', 'Accion', 'Entidad', 'ID', 'Descripcion', 'IP'];
+    const lines = [header.map(csvCell).join(',')];
+    auditRows.forEach(function (row) {
+        lines.push([row.date, row.user, row.action, row.entity, row.id, row.description, row.ip].map(csvCell).join(','));
+    });
+
+    const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
     link.download = 'auditoria_logs.csv';
+    document.body.appendChild(link);
     link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(link.href);
 }
 </script>
 {% endblock %}

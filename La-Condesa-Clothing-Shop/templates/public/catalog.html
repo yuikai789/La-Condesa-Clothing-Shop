@@ -32,21 +32,21 @@
                             <label class="form-label">Talla</label>
                             <select name="size" class="form-select">
                                 <option value="">Todas las tallas</option>
-                                <option value="S">S</option>
-                                <option value="M">M</option>
-                                <option value="L">L</option>
-                                <option value="XL">XL</option>
-                                <option value="2XL">2XL</option>
+                                <option value="S" {% if request.args.get('size') == 'S' %}selected{% endif %}>S</option>
+                                <option value="M" {% if request.args.get('size') == 'M' %}selected{% endif %}>M</option>
+                                <option value="L" {% if request.args.get('size') == 'L' %}selected{% endif %}>L</option>
+                                <option value="XL" {% if request.args.get('size') == 'XL' %}selected{% endif %}>XL</option>
+                                <option value="2XL" {% if request.args.get('size') == '2XL' %}selected{% endif %}>2XL</option>
                             </select>
                         </div>
                         <div class="mb-3">
                             <label class="form-label">Rango de Precio</label>
                             <div class="row">
                                 <div class="col-6">
-                                    <input type="number" name="min_price" class="form-control" placeholder="Mín" min="0">
+                                    <input type="number" name="min_price" class="form-control" placeholder="Mín" min="0" value="{{ request.args.get('min_price', '') }}">
                                 </div>
                                 <div class="col-6">
-                                    <input type="number" name="max_price" class="form-control" placeholder="Máx" max="10000">
+                                    <input type="number" name="max_price" class="form-control" placeholder="Máx" max="10000" value="{{ request.args.get('max_price', '') }}">
                                 </div>
                             </div>
                         </div>
