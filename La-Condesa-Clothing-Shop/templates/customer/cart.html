@@ -20,8 +20,8 @@
                      id="cart-row-{{ item.key }}">
                     <div class="col-md-2">
                         {% if item.image_url %}
-                        <img src="{{ item.image_url }}" class="img-fluid"
-                             alt="{{ item.product.name }}" style="max-height: 100px;">
+                        <img src="{{ item.image_url }}" class="img-fluid d-block mx-auto"
+                             alt="{{ item.product.name }}" style="max-height: 100px; object-fit: contain;">
                         {% endif %}
                     </div>
                     <div class="col-md-5">

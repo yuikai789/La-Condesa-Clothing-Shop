@@ -42,6 +42,32 @@ def initialize_database(app):
         elif admin_password:
             admin.set_password(admin_password)
 
+        superuser_email = os.environ.get('SUPERUSER_EMAIL')
+        superuser_password = os.environ.get('SUPERUSER_PASSWORD')
+        superuser_name = os.environ.get('SUPERUSER_NAME', 'Superusuario')
+
+        if superuser_email and superuser_password:
+            normalized_email = superuser_email.strip().lower()
+            superuser = User.query.filter_by(email=normalized_email).first()
+            if not superuser:
+                superuser = User(
+                    name=superuser_name,
+                    email=normalized_email,
+                    role='superuser',
+                    is_active=True,
+                    email_verified=True
+                )
+                superuser.set_password(superuser_password)
+                db.session.add(superuser)
+            elif superuser.role == 'superuser':
+                superuser.set_password(superuser_password)
+                superuser.is_active = True
+                superuser.email_verified = True
+            else:
+                app.logger.warning(
+                    'SUPERUSER_EMAIL coincide con una cuenta existente de rol %s; '
+                    'no se creó ni modificó el superusuario.', superuser.role)
+
         db.session.commit()
         return admin_email
 
@@ -52,6 +78,10 @@ def init_database():
     print('Database initialized successfully!')
     print('Admin credentials:')
     print(f'  Email: {admin_email}')
+    superuser_email = os.environ.get('SUPERUSER_EMAIL')
+    if superuser_email and os.environ.get('SUPERUSER_PASSWORD'):
+        print('Superuser credentials:')
+        print(f'  Email: {superuser_email.strip().lower()}')
 
 
 if __name__ == '__main__':

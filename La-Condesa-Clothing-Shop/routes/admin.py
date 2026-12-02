@@ -75,7 +75,8 @@ def _validate_admin_password(password):
 
 
 def _render_users_page(page=1, form_errors=None, form_data=None):
-    user_query = User.query.order_by(User.created_at.desc(), User.id.desc())
+    user_query = User.query.filter(User.role != 'superuser').order_by(
+        User.created_at.desc(), User.id.desc())
     pagination = paginate_query(user_query, page)
     return render_template('admin/users.html',
                            users=pagination.items,
@@ -112,7 +113,7 @@ def create_user():
     if password_error:
         errors['password'] = password_error
 
-    if data['role'] not in User.ROLES:
+    if data['role'] not in User.ADMIN_MANAGEABLE_ROLES:
         errors['role'] = 'Rol inválido'
 
     if not errors and User.query.filter_by(email=data['email'].strip().lower()).first():
@@ -180,7 +181,12 @@ def update_user(user_id):
         flash(phone_error, 'error')
         return redirect(url_for('admin.users'))
 
-    if role not in User.ROLES:
+    if user.role == 'superuser':
+        if current_user.role != 'superuser':
+            flash('No puedes modificar la cuenta del superusuario', 'error')
+            return redirect(url_for('admin.users'))
+        role = 'superuser'
+    elif role not in User.ADMIN_MANAGEABLE_ROLES:
         flash('Rol inválido', 'error')
         return redirect(url_for('admin.users'))
 
@@ -215,6 +221,10 @@ def update_user(user_id):
 @admin_required
 def delete_user(user_id):
     user = db.get_or_404(User, user_id)
+
+    if user.role == 'superuser':
+        flash('La cuenta del superusuario no se puede eliminar desde el panel', 'error')
+        return redirect(url_for('admin.users'))
 
     if user_id == current_user.id:
         flash('No puedes eliminar tu propia cuenta', 'error')

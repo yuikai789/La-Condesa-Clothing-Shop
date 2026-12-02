@@ -7,7 +7,8 @@ from utils.datetime_utils import utcnow
 class User(UserMixin, db.Model):
     __tablename__ = 'users'
 
-    ROLES = ['administrator', 'employee', 'customer']
+    ROLES = ['superuser', 'administrator', 'employee', 'customer']
+    ADMIN_MANAGEABLE_ROLES = ['administrator', 'employee', 'customer']
 
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(100), nullable=False)

@@ -80,6 +80,7 @@ def create_app(config_name=None):
     @app.template_filter('role_es')
     def role_es(role):
         ROLE_MAP = {
+            'superuser': 'Superusuario',
             'administrator': 'Administrador',
             'employee': 'Empleado',
             'customer': 'Cliente',

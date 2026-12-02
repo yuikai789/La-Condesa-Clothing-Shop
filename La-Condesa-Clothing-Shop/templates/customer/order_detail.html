@@ -70,7 +70,7 @@
                 </div>
                 <div class="card-body text-center">
                     {% if order.receipt_path %}
-                    <img src="{{ url_for('static', filename=(order.receipt_path[7:] if order.receipt_path.startswith('static/') else order.receipt_path)) }}" alt="QR Code" style="max-width: 200px;">
+                    <img src="{{ url_for('static', filename=(order.receipt_path[7:] if order.receipt_path.startswith('static/') else order.receipt_path)) }}" alt="QR Code" class="img-fluid d-block mx-auto" style="max-width: 200px; object-fit: contain;">
                     {% else %}
                     <p>El código QR se generará al confirmar el pago.</p>
                     {% endif %}
@@ -90,7 +90,7 @@
                     {% if order.payment_receipt_path %}
                     <div class="mb-3 text-center">
                         <p class="text-success">Comprobante subido</p>
-                        <img src="{{ url_for('customer.payment_receipt', order_id=order.id) }}" alt="Comprobante" style="max-width: 100%; max-height: 200px;" class="img-thumbnail">
+                        <img src="{{ url_for('customer.payment_receipt', order_id=order.id) }}" alt="Comprobante" style="max-width: 100%; max-height: 200px; object-fit: contain;" class="img-thumbnail d-block mx-auto">
                         <p class="mt-2 text-muted">Esperando confirmación del pago</p>
                     </div>
                     {% else %}
@@ -113,7 +113,7 @@
                     <h3>Comprobante de Pago</h3>
                 </div>
                 <div class="card-body text-center">
-                    <img src="{{ url_for('customer.payment_receipt', order_id=order.id) }}" alt="Comprobante" style="max-width: 100%; max-height: 200px;" class="img-thumbnail">
+                    <img src="{{ url_for('customer.payment_receipt', order_id=order.id) }}" alt="Comprobante" style="max-width: 100%; max-height: 200px; object-fit: contain;" class="img-thumbnail d-block mx-auto">
                     <p class="mt-2 text-success">Pago verificado</p>
                 </div>
             </div>

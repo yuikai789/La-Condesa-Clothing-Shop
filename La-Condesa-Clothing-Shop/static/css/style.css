@@ -136,7 +136,10 @@ body {
 
 .product-card img {
     height: 200px;
-    object-fit: cover;
+    width: 100%;
+    object-fit: contain;
+    background-color: #f8f9fa;
+    display: block;
 }
 
 .product-card .card-body {
@@ -275,10 +278,11 @@ footer h5 {
 
 /* Input Styles */
 .form-select, .form-control {
-    border: 2px solid var(--primary-white);
+    border: 2px solid #ced4da;
     border-radius: 4px;
 }
 
 .form-select:focus, .form-control:focus {
     border-color: var(--primary-gold);
+    box-shadow: 0 0 0 0.2rem rgba(212, 175, 55, 0.25);
 }

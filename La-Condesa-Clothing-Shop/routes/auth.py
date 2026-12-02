@@ -43,7 +43,7 @@ def login():
                 if not user.email_verified:
                     flash('Tu correo aún no está verificado. Revisa tu bandeja de entrada.', 'warning')
                 flash('¡Inicio de sesión exitoso!', 'success')
-                if user.role == 'administrator':
+                if user.role in ('administrator', 'superuser'):
                     return redirect(url_for('admin.dashboard'))
                 elif user.role == 'employee':
                     return redirect(url_for('employee.dashboard'))
