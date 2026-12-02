@@ -9,7 +9,7 @@
             <div class="card border-black">
                 {% set image = product.images.first() %}
                 {% if image %}
-                <img src="{{ url_for('static', filename='images/' + image.image_path.split('/')[-1]) }}" 
+                <img src="{{ url_for('public.product_image', image_id=image.id) }}" 
                      class="card-img-top d-block mx-auto" alt="{{ product.name }}" style="max-height: 500px; width: 100%; object-fit: contain; background-color: #f8f9fa;">
                 {% endif %}
             </div>

@@ -5,7 +5,8 @@ import pytest
 
 from extensions import db
 from models import (EmployeeProfile, InventoryMovement, Order, OrderItem,
-                    Product, ProductColor, ProductImage, ProductSize, User)
+                    Product, ProductColor, ProductImage, ProductImageBlob,
+                    ProductSize, User)
 from routes.order_actions import run_order_action
 from services.order_service import order_service
 from tests.helpers import (add_to_cart, checkout, create_customer, create_product,
@@ -159,7 +160,6 @@ def test_admin_delete_user_rules(admin_client, app):
 
 
 def test_admin_product_crud_with_images(admin_client, app):
-    created_files = []
     response = admin_client.post('/admin/products', data={
         'name': 'Producto Imagen',
         'description': 'Con imagen',
@@ -178,9 +178,10 @@ def test_admin_product_crud_with_images(admin_client, app):
     assert product.colors.count() == 2
     image = ProductImage.query.filter_by(product_id=product.id).first()
     assert image is not None
-    first_image = image.image_path
-    created_files.append(os.path.join(app.root_path, 'static', first_image))
-    assert os.path.isfile(created_files[-1])
+    first_image_id = image.id
+    first_image_path = image.image_path
+    assert image.blob is not None
+    assert admin_client.get(f'/product-image/{first_image_id}').data == png_bytes().getvalue()
 
     product_id = product.id
     response = admin_client.post(f'/admin/products/{product_id}', data={
@@ -197,11 +198,14 @@ def test_admin_product_crud_with_images(admin_client, app):
     assert product.name == 'Producto Imagen Actualizado'
     assert product.base_price == 120.0
     assert product.category_id == 2
-    assert first_image not in [i.image_path for i in product.images]
-    second_image = product.images.first().image_path
-    created_files.append(os.path.join(app.root_path, 'static', second_image))
-    assert not os.path.isfile(created_files[0])
-    assert os.path.isfile(created_files[1])
+    remaining_images = ProductImage.query.filter_by(product_id=product_id).all()
+    assert len(remaining_images) == 1
+    second_image = product.images.first()
+    assert second_image is not None
+    assert second_image.image_path != first_image_path
+    assert second_image.blob is not None
+    assert admin_client.get(f'/product-image/{second_image.id}').data == png_bytes().getvalue()
+    second_image_id = second_image.id
 
     for data in (
         {'name': '', 'base_price': '10', 'category_id': '1'},
@@ -225,7 +229,8 @@ def test_admin_product_crud_with_images(admin_client, app):
     assert response.status_code == 302
     db.session.expire_all()
     assert db.session.get(Product, product_id) is None
-    assert not os.path.isfile(created_files[1])
+    assert ProductImage.query.filter_by(product_id=product_id).count() == 0
+    assert db.session.get(ProductImageBlob, second_image_id) is None
     assert admin_client.get('/admin/products').status_code == 200
 
 

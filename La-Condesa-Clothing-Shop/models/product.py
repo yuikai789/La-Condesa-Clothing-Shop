@@ -142,3 +142,19 @@ class ProductImage(db.Model):
     
     def __repr__(self):
         return f'<ProductImage {self.product.name}>'
+
+class ProductImageBlob(db.Model):
+    """Binary image data persisted in the database (survives deploys)"""
+    __tablename__ = 'product_image_blobs'
+
+    image_id = db.Column(db.Integer,
+                         db.ForeignKey('product_images.id', ondelete='CASCADE'),
+                         primary_key=True)
+    data = db.Column(db.LargeBinary, nullable=False)
+    mime_type = db.Column(db.String(100), nullable=False, default='image/png')
+
+    image = db.relationship('ProductImage', backref=db.backref(
+        'blob', uselist=False, cascade='all, delete-orphan'))
+
+    def __repr__(self):
+        return f'<ProductImageBlob image_id={self.image_id}>'

@@ -1,4 +1,5 @@
 import re
+import uuid
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from flask import Blueprint, request, redirect, url_for, render_template, flash, make_response, current_app
@@ -6,7 +7,7 @@ from flask_login import login_required, current_user
 from sqlalchemy.exc import SQLAlchemyError
 from extensions import db
 from models import (User, Product, Category, ProductSize, ProductColor, ProductImage,
-                    Order, OrderItem, EmployeeProfile, InventoryMovement)
+                    ProductImageBlob, Order, OrderItem, EmployeeProfile, InventoryMovement)
 from utils.validators import (validate_registration, validate_product, validate_email,
                               validate_phone)
 from utils.decorators import admin_required
@@ -16,7 +17,7 @@ from services.analytics_service import analytics_service
 from services.order_service import order_service
 from services.audit_service import audit_service, log_action
 from routes.order_actions import run_order_action
-from utils.upload import save_image, delete_image
+from utils.upload import delete_image, read_image_bytes
 
 admin_bp = Blueprint('admin', __name__)
 
@@ -25,7 +26,7 @@ def _apply_product_image(product, file):
     if not file or not file.filename:
         return False, None
 
-    image_path, error = save_image(file, product.id)
+    data, mime_type, ext, error = read_image_bytes(file)
     if error:
         return False, error
 
@@ -33,8 +34,16 @@ def _apply_product_image(product, file):
     if old_image:
         delete_image(old_image.image_path)
         db.session.delete(old_image)
+        db.session.flush()
 
-    db.session.add(ProductImage(product_id=product.id, image_path=image_path, is_primary=True))
+    image = ProductImage(
+        product_id=product.id,
+        image_path=f"images/product_{product.id}_{uuid.uuid4().hex[:8]}.{ext}",
+        is_primary=True,
+    )
+    db.session.add(image)
+    db.session.flush()
+    db.session.add(ProductImageBlob(image_id=image.id, data=data, mime_type=mime_type))
     return True, None
 
 

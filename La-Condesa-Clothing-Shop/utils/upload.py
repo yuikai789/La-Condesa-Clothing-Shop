@@ -1,3 +1,4 @@
+import io
 import os
 import shutil
 import tempfile
@@ -7,6 +8,15 @@ from flask import current_app
 from PIL import Image
 
 from utils import storage
+
+
+_IMAGE_MIME = {
+    'png': 'image/png',
+    'jpg': 'image/jpeg',
+    'jpeg': 'image/jpeg',
+    'gif': 'image/gif',
+    'webp': 'image/webp',
+}
 
 
 def allowed_file(filename):
@@ -25,6 +35,33 @@ def _verify_image(file):
         except (AttributeError, OSError):
             pass
     return True
+
+
+def read_image_bytes(file):
+    """Validate an uploaded image and return (data, mime_type, extension, error)."""
+    if not file or not allowed_file(file.filename):
+        return None, None, None, 'Invalid file type'
+
+    if not _verify_image(file):
+        return None, None, None, 'El archivo no es una imagen válida'
+
+    ext = file.filename.rsplit('.', 1)[1].lower()
+    try:
+        file.stream.seek(0)
+        data = file.read()
+    except (AttributeError, OSError):
+        return None, None, None, 'No se pudo leer el archivo'
+
+    if not data:
+        return None, None, None, 'El archivo está vacío'
+
+    try:
+        with Image.open(io.BytesIO(data)) as opened:
+            mime_type = Image.MIME.get(opened.format or '')
+    except Exception:
+        mime_type = None
+
+    return data, mime_type or _IMAGE_MIME.get(ext, 'application/octet-stream'), ext, None
 
 
 def _save_file(file, prefix, subfolder):

@@ -1,7 +1,6 @@
-import os
 from datetime import datetime, timedelta
 
-from flask import current_app, session
+from flask import current_app, session, url_for
 
 from extensions import db
 from models import Product, ProductColor, ProductSize
@@ -188,8 +187,8 @@ class CartService:
             product_data = product.to_dict()
             image_url = None
             if product_data['images']:
-                image_url = '/static/images/' + os.path.basename(
-                    product_data['images'][0]['image_path'])
+                image_url = url_for('public.product_image',
+                                    image_id=product_data['images'][0]['id'])
 
             items.append({
                 'key': key,

@@ -28,7 +28,7 @@
             <div class="card product-card">
                 {% set image = product.images.first() %}
                 {% if image %}
-                <img src="{{ url_for('static', filename='images/' + image.image_path.split('/')[-1]) }}" 
+                <img src="{{ url_for('public.product_image', image_id=image.id) }}" 
                      class="card-img-top" alt="{{ product.name }}">
                 {% endif %}
                 <div class="card-body">

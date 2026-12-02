@@ -1,7 +1,31 @@
-from flask import Blueprint, render_template, request
-from models import Product, Category, ProductSize
+import io
+import os
+
+from flask import Blueprint, render_template, request, send_file, abort, current_app
+from extensions import db
+from models import Product, Category, ProductSize, ProductImage, ProductImageBlob
 
 public_bp = Blueprint('public', __name__)
+
+
+@public_bp.route('/product-image/<int:image_id>')
+def product_image(image_id):
+    blob = db.session.get(ProductImageBlob, image_id)
+    if blob and blob.data:
+        return send_file(io.BytesIO(blob.data),
+                         mimetype=blob.mime_type or 'image/png',
+                         max_age=86400)
+
+    image = db.session.get(ProductImage, image_id)
+    static_folder = current_app.static_folder
+    if image and static_folder:
+        filename = os.path.basename(image.image_path or '')
+        if filename:
+            path = os.path.join(static_folder, 'images', filename)
+            if os.path.isfile(path):
+                return send_file(path, max_age=86400)
+
+    abort(404)
 
 
 @public_bp.route('/')
