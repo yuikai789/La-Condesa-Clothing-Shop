@@ -150,7 +150,7 @@ def payment_receipt(order_id):
         abort(404)
 
     is_owner = order.user_id == current_user.id
-    is_staff = current_user.role in ('employee', 'administrator')
+    is_staff = current_user.role in ('employee', 'administrator', 'superuser')
     if not (is_owner or is_staff):
         abort(403)
 

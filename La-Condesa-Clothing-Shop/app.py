@@ -1,7 +1,8 @@
 import os
 
-from flask import Flask, render_template, session
-from flask_login import current_user
+from flask import Flask, render_template, session, request, redirect, url_for, flash
+from flask_login import current_user, logout_user
+from flask_wtf.csrf import CSRFError
 
 try:
     from dotenv import load_dotenv
@@ -105,6 +106,15 @@ def create_app(config_name=None):
     @app.errorhandler(404)
     def not_found(error):
         return render_template('errors/404.html'), 404
+
+    @app.errorhandler(CSRFError)
+    def handle_csrf_error(error):
+        if request.endpoint == 'auth.logout':
+            logout_user()
+            session.clear()
+            flash('Has cerrado sesión.', 'info')
+            return redirect(url_for('public.index'))
+        return error.description, 400
 
     @app.errorhandler(403)
     def forbidden(error):

@@ -102,6 +102,21 @@ def test_logout_clears_session(client, app):
     assert client.get('/customer/dashboard').status_code == 302
 
 
+def test_logout_with_invalid_csrf_token_still_logs_out(client, app):
+    make_user('logout-csrf@test.com')
+    client.post('/auth/login', data={
+        'email': 'logout-csrf@test.com', 'password': 'Clave123'})
+    assert client.get('/customer/dashboard').status_code == 200
+
+    app.config['WTF_CSRF_ENABLED'] = True
+    response = client.post('/auth/logout', data={'csrf_token': 'invalido'})
+    app.config['WTF_CSRF_ENABLED'] = False
+
+    assert response.status_code == 302
+    assert response.headers['Location'].endswith('/')
+    assert client.get('/customer/dashboard').status_code == 302
+
+
 def test_csrf_blocks_post_without_token(client, app, monkeypatch):
     monkeypatch.setitem(app.config, 'WTF_CSRF_ENABLED', True)
     response = client.post('/auth/login', data={
