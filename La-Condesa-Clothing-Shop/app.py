@@ -1,3 +1,4 @@
+import logging
 import os
 
 from flask import Flask, render_template, session, request, redirect, url_for, flash
@@ -35,12 +36,18 @@ def create_app(config_name=None):
     from services.email_service import email_service
     email_service.init_app(app)
 
-    try:
-        from init_db import initialize_database
-        initialize_database(app)
-    except Exception as e:
-        import logging
-        logging.getLogger(__name__).warning(f"No se pudo inicializar la base de datos automáticamente: {e}")
+    from init_db import initialize_database
+    if app.config.get('DEBUG'):
+        try:
+            initialize_database(app)
+        except Exception:
+            logging.getLogger(__name__).warning(
+                "No se pudo inicializar la base de datos automáticamente", exc_info=True
+            )
+    else:
+        with app.app_context():
+            db.session.execute(db.text('SELECT 1'))
+            db.session.rollback()
 
     from routes.public import public_bp
     from routes.auth import auth_bp
@@ -122,6 +129,7 @@ def create_app(config_name=None):
 
     @app.errorhandler(500)
     def internal_error(error):
+        db.session.rollback()
         return render_template('errors/500.html'), 500
 
     @app.errorhandler(429)
