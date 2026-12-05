@@ -9,7 +9,7 @@ from utils.tokens import (generate_email_token, generate_password_reset_token,
                           load_email_token, load_password_reset_token,
                           password_fragment)
 from utils.validators import validate_registration, validate_password
-from utils.sessions import track_session_activity
+from utils.sessions import track_session_activity, set_session_auth_mark
 
 auth_bp = Blueprint('auth', __name__)
 
@@ -38,6 +38,7 @@ def login():
 
                 session.clear()
                 login_user(user)
+                set_session_auth_mark(user)
                 track_session_activity()
                 session.permanent = True
                 if not user.email_verified:
@@ -102,6 +103,9 @@ def register():
 
         session.clear()
         login_user(user)
+        set_session_auth_mark(user)
+        track_session_activity()
+        session.permanent = True
         flash('¡Cuenta creada exitosamente! Revisa tu correo para verificarla.', 'success')
         return redirect(url_for('public.index'))
 

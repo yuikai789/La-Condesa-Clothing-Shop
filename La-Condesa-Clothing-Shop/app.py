@@ -62,15 +62,20 @@ def create_app(config_name=None):
     app.register_blueprint(admin_bp, url_prefix='/admin')
 
     from models import User
-    from utils.sessions import track_session_activity
+    from utils.sessions import track_session_activity, session_is_valid, set_session_auth_mark
 
     @login_manager.user_loader
     def load_user(user_id):
         return db.session.get(User, int(user_id))
 
     @app.before_request
-    def track_session():
+    def enforce_session_validity():
         if current_user.is_authenticated:
+            if not current_user.is_active or not session_is_valid(current_user):
+                logout_user()
+                session.clear()
+                flash('Tu sesión ya no es válida. Inicia sesión de nuevo.', 'warning')
+                return redirect(url_for('auth.login'))
             track_session_activity()
 
     @app.template_filter('status_es')
